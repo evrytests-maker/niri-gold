@@ -567,6 +567,11 @@ def main():
         return {"ok": True}
     if args.action in ("select", "restore"):
         source = current_source() if args.action == "restore" else args.source
+        if args.action == "restore" and not source:
+            # Use a still on first launch, without shipping machine-specific state.
+            default = directories()[0] / "Niri-Gold" / "Cloud-Sea-3x.png"
+            if default.is_file():
+                source = str(default)
         return prepare(source, args.profile, args.width, args.height, args.build, probe=args.probe) if source else {}
     if args.action == "proxy" and args.source == "rebuild-current":
         with locked(CACHE / "cache.lock"):

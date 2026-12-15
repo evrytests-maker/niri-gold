@@ -23,6 +23,9 @@ import json, subprocess
 for path in Path('home').rglob('*'):
     if not path.is_file():
         continue
+    if path.suffix.lower() in {'.png', '.jpg', '.mp4'}:
+        assert (Path.home() / path.relative_to('home')).stat().st_size == path.stat().st_size > 0
+        continue
     text = path.read_text()
     first = text.partition('\n')[0]
     if path.suffix == '.py' or (first.startswith('#!') and 'python' in first):
@@ -31,5 +34,16 @@ for path in Path('home').rglob('*'):
         subprocess.run(['bash', '-n', str(path)], check=True)
     elif path.suffix == '.json':
         json.loads(text)
+ctl = Path.home() / '.local/bin/wallpaper_ctl.py'
+def wallpaper(*args):
+    return json.loads(subprocess.check_output([str(ctl), *args]))
+
+items = wallpaper('list')
+assert sum(item['kind'] == 'static' for item in items) == 9
+assert sum(item['kind'] == 'video' for item in items) == 1
+assert wallpaper('restore', '--probe')['path'].endswith('/Niri-Gold/Cloud-Sea-3x.png')
+chosen = Path.home() / 'Pictures/Wallpapers/Niri-Gold/Horos.png'
+wallpaper('remember', str(chosen))
+assert wallpaper('restore', '--probe')['path'] == str(chosen)
 PY
 echo 'Cloud Gold: OK'
