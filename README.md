@@ -18,8 +18,8 @@
 ## Установка
 
 ```sh
-git clone https://github.com/evrytests-maker/cloud-gold.git
-cd cloud-gold
+git clone https://github.com/evrytests-maker/niri-gold.git
+cd niri-gold
 python3 install.py            # только список изменений
 python3 install.py --apply    # копирование с резервной копией
 niri validate -c "$HOME/.config/niri/hakuspace.kdl"
