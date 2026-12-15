@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+
+# Include SCREENSHOT_DIR
+[ -f "$HOME/hakucfg/setting.sh" ] && source "$HOME/hakucfg/setting.sh"
+
+SCREENSHOT_DIR=${SCREENSHOT_DIR:-"$HOME/Pictures/Screenshots"}
+mkdir -p "$SCREENSHOT_DIR"
+
+timestamp="$(date +'%Y-%m-%d_%H-%M-%S')"
+file="${SCREENSHOT_DIR}/screenshot_${timestamp}.png"
+
+usage() {
+    cat <<'EOF'
+Usage: screenshot.sh [OPTION]
+Capture a screenshot and copy it to the clipboard.
+
+Options:
+    --fullscreen        Capture the full screen
+    -h, --help          Show this help message
+
+With no option, select a screen region.
+EOF
+}
+
+mode="region"
+if [[ "${1:-}" == "--fullscreen" ]]; then
+    mode="fullscreen"
+elif [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    usage
+    exit 0
+elif [[ $# -gt 0 ]]; then
+    echo "Unknown argument: $1" >&2
+    usage >&2
+    exit 1
+fi
+
+for cmd in grim wl-copy; do
+    command -v "$cmd" >/dev/null 2>&1 || {
+        echo "Missing dependency: $cmd" >&2
+        exit 1
+    }
+done
+
+if [[ "$mode" == "region" ]]; then
+    command -v slurp >/dev/null 2>&1 || {
+        echo "Missing dependency: slurp (required for region mode)" >&2
+        exit 1
+    }
+    geometry="$(slurp)" || exit 0
+    grim -g "$geometry" "$file" || exit 1
+else
+    grim "$file" || exit 1
+fi
+
+wl-copy < "$file"
+echo "Saved & copied: $file"
+notify-send -a HakuSpace -h "string:x-hakuspace-kind:screenshot" \
+    -h "string:x-hakuspace-path:$file" "Screenshot saved & copied" "$file"

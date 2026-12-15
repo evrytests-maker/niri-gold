@@ -1,0 +1,10 @@
+[general]
+bar_width = 6
+bar_spacing = 1
+
+[output]
+method = ncurses
+orientation = top
+
+[color]
+foreground = white

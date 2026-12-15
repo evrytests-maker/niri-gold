@@ -1,0 +1,12 @@
+{
+  "preset": "irunu",
+  "accentSeed": "#b58c61",
+  "accentDark": "#b58c61",
+  "accentLight": "#523d27",
+  "font": "JetBrainsMono Nerd Font",
+  "fontSize": 14,
+  "border": "transparent",
+  "borderWidth": 0,
+  "gap": 4,
+  "pad": 12
+}

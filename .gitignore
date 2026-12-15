@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.log
+*.bak*
+*.orig
+*.lock
+*~
+.env*
+*.key
+*.pem
+*.sqlite*
+*.db
+.cache/
+**/hakuspace/user/
+*.wallpaper.*.json
+last_video
+last_wallpaper

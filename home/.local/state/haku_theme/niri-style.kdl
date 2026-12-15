@@ -1,0 +1,14 @@
+// Generated - do not edit
+layout {
+    border {
+        on
+        width 2
+        active-color "#ba9565"
+        inactive-color "#42372f"
+        urgent-color "#e39b77"
+    }
+    tab-indicator {
+        active-color "#dfb97e"
+        inactive-color "#42372f"
+    }
+}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 256" role="img" aria-labelledby="title">
+  <title id="title">Cloud Gold — Niri, Hikai, Void Linux</title>
+  <defs>
+    <radialGradient id="sky" cx="77%" cy="65%" r="67%"><stop stop-color="#6d4428"/><stop offset=".46" stop-color="#291c16"/><stop offset="1" stop-color="#0c0a09"/></radialGradient>
+    <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff1c9"/><stop offset="1" stop-color="#d78a54"/></linearGradient>
+    <clipPath id="edge"><rect width="1080" height="256" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)">
+    <rect width="1080" height="256" fill="url(#sky)"/>
+    <g fill="none" stroke="#dfb97e" stroke-opacity=".28"><circle cx="832" cy="152" r="122"/><circle cx="832" cy="152" r="148"/><circle cx="832" cy="152" r="174"/></g>
+    <circle cx="832" cy="152" r="92" fill="url(#sun)"/>
+    <path d="M540 256Q677 124 738 159T909 154T1100 106V260Z" fill="#8d593d"/>
+    <path d="M450 250Q550 144 695 194T938 174T1100 165V270H450Z" fill="#42291e"/>
+    <path d="M360 265Q480 160 615 214T906 212T1110 199V266Z" fill="#19120e"/>
+    <g fill="#f5e8d4"><circle cx="555" cy="47" r="2"/><circle cx="629" cy="107" r="2"/><circle cx="995" cy="46" r="2"/><circle cx="489" cy="129" r="1.5"/></g>
+    <text x="58" y="126" font-family="Georgia,serif" font-size="78" fill="#f5e8d4">Cloud <tspan fill="#dfb97e" font-style="italic">Gold</tspan></text>
+    <text x="62" y="173" font-family="monospace" font-size="16" letter-spacing="3" fill="#bfa482">NIRI  /  HIKAI  /  VOID LINUX</text>
+  </g>
+</svg>

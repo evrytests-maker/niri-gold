@@ -1,0 +1,63 @@
+![Cloud Gold — Niri, Hikai, Void Linux](docs/cloud-gold.svg)
+
+**Cloud Gold** — тёмный райс для Niri на Void Linux. В основе — Hikai из [HakuSpace](https://github.com/hakuimaku/hakuspace), с боковой панелью, тёплой палитрой и русскими подписями. В комплекте — темы Kitty, Fastfetch, Rofi, Cava и Swaylock.
+
+Панель управляет Wi-Fi, звуком, яркостью и профилями питания. В меню батареи галочка показывает режим, который подтвердил `power-profiles-daemon`. Личные обои, аватар и данные сеанса не входят в репозиторий.
+
+## Перед установкой
+
+Целевая среда — **Niri 26.04**, **Quickshell 0.3.2**, Void Linux с runit и elogind. Нужна сборка Niri с поддержкой `background-effect`. Конфиг рассчитан на обычные пути `~/.config` и `~/.local`.
+
+- Основа: Git, Python 3.10+, Bash, Niri, Quickshell (`qs`), Qt 6 Wayland, D-Bus, elogind, агент Polkit, `jq`, `flock`, `notify-send`, `xdg-utils` и JetBrainsMono Nerd Font.
+- Панель: PipeWire, WirePlumber (`wpctl`), `pactl`, `playerctl`, `brightnessctl`, UPower, `power-profiles-daemon`, NetworkManager, `nm-applet`, Python-модули `dbus` и `gi`.
+- Сеанс: `swayidle`, `swaylock`, `wl-clipboard`, `cliphist`, Kitty, Rofi. Проверьте блокировку экрана до повседневного использования. Через 10 минут простоя по умолчанию включается сон.
+- Дополнительно: Firefox, Fastfetch, Cava, `niri-float-sticky`, Gammastep, `awww`, FFmpeg, ImageMagick, `wl-screenrec` или `wf-recorder`. Для обоев положите свои изображения в `~/Pictures/Wallpapers`, видео — в `~/Videos/Wallpapers`.
+
+Установщик не ставит пакеты, не включает системные службы и не требует `sudo`. В `~/hakucfg/wm/niri-custom.kdl` есть автозапуск PipeWire и PipeWire-Pulse: удалите эти строки, если ими уже управляет менеджер сеанса.
+
+## Установка
+
+```sh
+git clone https://github.com/evrytests-maker/cloud-gold.git
+cd cloud-gold
+python3 install.py            # только список изменений
+python3 install.py --apply    # копирование с резервной копией
+niri validate -c "$HOME/.config/niri/hakuspace.kdl"
+```
+
+**Проверьте строки `replace` перед применением.** Скрипт копирует содержимое `home/` в домашний каталог, в том числе утилиты в `~/.local/bin`, настройки приложений и файлы Hikai. Заменяемые файлы и ссылки сохраняются в `~/.cloud-gold-backup-…/`, список новых файлов — в `added.txt`. Настройки общие для всех сеансов пользователя. Лучше ставить вне работающей сессии Hikai или на отдельном пользователе.
+
+`~/.config/niri/config.kdl` установщик не меняет. Если этот файл уже указывает на `hakuspace.kdl`, профиль обновится сразу. Для отдельного запуска из свободной TTY:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+dbus-run-session -- niri --session -c "$HOME/.config/niri/hakuspace.kdl"
+```
+
+Проверка оболочки: `qs -c hakuspace ipc call shell ping` должна вернуть `pong`. Лог запуска — `$XDG_RUNTIME_DIR/hikai-gold.log`.
+
+Для отката выйдите из сеанса, просмотрите `added.txt` и удалите только ненужные новые файлы. Верните сохранённые `.config/`, `.local/` и `hakucfg/` из каталога резервной копии в `$HOME`, сохраняя ссылки. Установщик отказывается писать через символьные ссылки на родительские каталоги.
+
+## Горячие клавиши
+
+| Клавиши | Действие |
+|---|---|
+| `Super + Shift + /` | Поиск по всем сочетаниям |
+| `Super + Q` / `Super + Enter` | Kitty |
+| `Alt + Space` / `Super + R` | Поиск приложений / главное меню |
+| `Super + Space` | EN ↔ RU |
+| `Super + Shift + Z` | Настройки Hikai |
+| `Super + Y` / `Super + Shift + Y` | Выбор обоев / управление обоями |
+| `Super + H` / `Super + N` | Виджеты / уведомления |
+| `Super + L` / `Super + Shift + L` | Включить / выключить ночной свет |
+| `Super + Shift + Q` | Меню завершения сеанса |
+
+Размеры, модули и тайминги панели — [panel.jsonc](home/hakucfg/hikai/panel.jsonc). Клавиши — [keybinds.kdl](home/.config/niri/hakuspace/keybinds.kdl). Личные переопределения Niri — `~/hakucfg/wm/niri-custom.kdl`.
+
+## Профили питания
+
+Откройте меню батареи и выберите один из поддерживаемых режимов. Для диагностики запустите `powerprofilesctl list` и `powerprofilesctl get`. Если `powerprofilesctl set balanced` возвращает ошибку записи в `policy…/boost`, проверьте, не отключает ли сторонний скрипт глобальный CPU Boost при работе от батареи. На Void проверьте также `/etc/rc.local` и правила udev. Не поручайте управление Boost и EPP двум контроллерам одновременно. Установщик не правит ядро, udev, sudoers или системные скрипты конкретного ноутбука.
+
+## Происхождение
+
+Адаптация [HakuSpace, ревизия f8ed7f7](https://github.com/hakuimaku/hakuspace/tree/f8ed7f74fb79ef7b5d496b2422a6cc3f9da56aba). Исходная оболочка и скрипты — Hakuimaku, [MIT](LICENSE). Профиль Cloud Gold для Niri и Void Linux — [evrytests-maker](https://github.com/evrytests-maker).

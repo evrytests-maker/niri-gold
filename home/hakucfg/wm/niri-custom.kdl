@@ -1,0 +1,49 @@
+//          _   ___      _
+//         / | / (_)____(_)
+//        /  |/ / / ___/ /
+//       / /|  / / /  / /
+//      /_/ |_/_/_/  /_/
+//
+
+// Личные настройки Niri. Этот файл подключается в конце конфигурации.
+// Здесь можно добавлять сочетания клавиш, правила окон и другие параметры.
+
+// Почему лучше вносить свои дополнения сюда?
+// Обновление HakuSpace может перезаписать основные файлы конфигурации.
+
+// Проверить и применить: niri validate && niri msg action load-config-file
+
+// Документация: https://github.com/niri-wm/niri/wiki
+
+// Пример: Win+Enter запускает Kitty. Mod означает клавишу Win.
+binds {
+    Mod+Return { spawn "kitty"; }
+
+    // Если браузер по умолчанию не запускается, укажи его команду явно.
+    // Win+B уже задан в keybinds.kdl. Не назначай его второй раз.
+    // Mod+B { spawn "zen"; }
+}
+
+// Увеличенное скругление углов. Для включения убери /- перед window-rule.
+/-window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
+// Толщина подсветки активного окна. Сейчас она отключена строкой off.
+layout {
+    focus-ring {
+        off
+        width 3
+    }
+}
+
+// PipeWire: в Niri-сессии сам не стартует (в Plasma его поднимала система)
+spawn-at-startup "pipewire"
+spawn-at-startup "pipewire-pulse"
+
+// Hikai: размытый кадр предназначен только для обзора Niri, не для рабочего стола.
+layer-rule {
+    match namespace="^(awww-daemon)?awww-daemon-backdrop$"
+    place-within-backdrop true
+}

@@ -1,0 +1,50 @@
+//=============================================================================
+//         ______           _                                       __
+//        / ____/___ _   __(_)________  ____  ____ ___  ___  ____  / /_
+//       / __/ / __ \ | / / / ___/ __ \/ __ \/ __ `__ \/ _ \/ __ \/ __/
+//      / /___/ / / / |/ / / /  / /_/ / / / / / / / / /  __/ / / / /_
+//     /_____/_/ /_/|___/_/_/   \____/_/ /_/_/ /_/ /_/\___/_/ /_/\__/
+//
+//=============================================================================
+
+environment {
+    HAKU_NIRI "1"
+    HAKU_NIRI_KITTY "background #000000\nforeground #ded1be\nfont_size 10\nwindow_margin_width 8\nbackground_opacity 0.83"
+    ELECTRON_OZONE_PLATFORM_HINT "auto"
+    XDG_SESSION_TYPE "wayland"
+    XDG_CURRENT_DESKTOP "niri"
+
+    // Настройки Qt и Wayland.
+    QT_QPA_PLATFORM "wayland"
+    QT_QPA_PLATFORMTHEME "kde"
+    QT_QPA_PLATFORMTHEME_QT6 "kde"
+    QT_WAYLAND_DISABLE_WINDOWDECORATION "1"
+    QT_AUTO_SCREEN_SCALE_FACTOR "1"
+
+    // Оформление и графический сервер для GTK.
+    GTK_THEME "Breeze-Dark"
+    GDK_BACKEND "wayland,x11"
+
+    // Запуск Firefox через Wayland.
+    MOZ_ENABLE_WAYLAND "1"
+    MOZ_DBUS_REMOTE "1"
+
+    // Приложения Java.
+    _JAVA_AWT_WM_NONREPARENTING "1"
+
+    // Программы и игры на SDL.
+    SDL_VIDEODRIVER "wayland,x11"
+
+    // Программы на Clutter.
+    CLUTTER_BACKEND "wayland"
+
+    // Аппаратное ускорение видео. Включай только для подходящей графики Intel.
+    // VDPAU_DRIVER "va_gl"
+    // LIBVA_DRIVER_NAME "iHD"
+
+    // Метод ввода: раскомментируй при использовании fcitx5.
+    // GTK_IM_MODULE "fcitx"
+    // QT_IM_MODULE "fcitx"
+    // XMODIFIERS "@im=fcitx"
+    // SDL_IM_MODULE "fcitx"
+}

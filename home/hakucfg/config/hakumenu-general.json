@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "app-menu",
+      "icon": "",
+      "label": "Все приложения",
+      "argv": [
+        "launcher.sh",
+        "drun"
+      ]
+    },
+    {
+      "id": "code-editor",
+      "icon": "",
+      "label": "Редактор кода",
+      "argv": [
+        "code"
+      ]
+    },
+    {
+      "id": "browser",
+      "icon": "",
+      "label": "Браузер",
+      "argv": [
+        "firefox"
+      ]
+    },
+    {
+      "id": "screen-record",
+      "icon": "",
+      "label": "Запись экрана",
+      "argv": [
+        "record.sh"
+      ]
+    },
+    {
+      "id": "localsend",
+      "icon": "",
+      "label": "LocalSend",
+      "argv": [
+        "flatpak",
+        "run",
+        "org.localsend.localsend_app"
+      ]
+    },
+    {
+      "id": "file-manager",
+      "icon": "",
+      "label": "Файлы",
+      "argv": [
+        "thunar"
+      ]
+    },
+    {
+      "id": "quit",
+      "icon": "",
+      "label": "Питание",
+      "argv": [
+        "qs",
+        "-c",
+        "hakuspace",
+        "ipc",
+        "call",
+        "actionMenu",
+        "openDefault",
+        "power"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Справка по однострочным сочетаниям HakuSpace. Не запускает выбранные действия."""
+from pathlib import Path
+import html
+import re
+import subprocess
+import sys
+
+HOME = Path.home()
+FILES = (HOME/'.config/niri/hakuspace/keybinds.kdl', HOME/'hakucfg/wm/niri-custom.kdl')
+NAMES = {
+    'show-hotkey-overlay': 'Встроенная справка Niri',
+    'screenshot': 'Скриншот · выбрать область',
+    'screenshot-screen': 'Скриншот всего экрана',
+    'screenshot-window': 'Скриншот активного окна',
+    'close-window': 'Закрыть окно',
+    'toggle-window-floating': 'Плавающее окно ↔ окно в колонке',
+    'toggle-overview': 'Обзор окон и рабочих столов',
+    'switch-preset-column-width': 'Следующая ширина колонки',
+    'switch-preset-column-width-back': 'Предыдущая ширина колонки',
+    'maximize-column': 'Развернуть колонку на всю ширину',
+    'fullscreen-window': 'Полноэкранный режим',
+    'maximize-window-to-edges': 'Развернуть окно до краёв экрана',
+    'expand-column-to-available-width': 'Расширить колонку на свободное место',
+    'focus-column-left': 'Перейти в колонку слева',
+    'focus-column-right': 'Перейти в колонку справа',
+    'focus-window-up': 'Перейти к окну выше',
+    'focus-window-down': 'Перейти к окну ниже',
+    'move-column-left': 'Сдвинуть колонку влево',
+    'move-column-right': 'Сдвинуть колонку вправо',
+    'move-window-up': 'Переместить окно вверх',
+    'move-window-down': 'Переместить окно вниз',
+    'focus-column-first': 'Перейти в первую колонку',
+    'focus-column-last': 'Перейти в последнюю колонку',
+    'move-column-to-first': 'Переместить колонку в начало',
+    'move-column-to-last': 'Переместить колонку в конец',
+    'consume-or-expel-window-left': 'Включить окно в колонку или отделить слева',
+    'consume-or-expel-window-right': 'Включить окно в колонку или отделить справа',
+    'consume-window-into-column': 'Добавить окно справа в текущую колонку',
+    'expel-window-from-column': 'Отделить окно в новую колонку',
+    'switch-preset-window-height': 'Следующая высота окна',
+    'reset-window-height': 'Сбросить высоту окна',
+    'center-visible-columns': 'Выровнять видимые колонки по центру',
+    'set-column-width "-10%"': 'Уменьшить ширину колонки на 10 %',
+    'set-column-width "+10%"': 'Увеличить ширину колонки на 10 %',
+    'set-window-height "-10%"': 'Уменьшить высоту окна на 10 %',
+    'set-window-height "+10%"': 'Увеличить высоту окна на 10 %',
+    'toggle-column-tabbed-display': 'Переключить режим вкладок в колонке',
+    'switch-focus-between-floating-and-tiling': 'Фокус: плавающие окна ↔ колонки',
+    'focus-workspace-up': 'Перейти на рабочий стол выше',
+    'focus-workspace-down': 'Перейти на рабочий стол ниже',
+    'move-column-to-workspace-up': 'Перенести колонку на рабочий стол выше',
+    'move-column-to-workspace-down': 'Перенести колонку на рабочий стол ниже',
+    'toggle-keyboard-shortcuts-inhibit': 'Разрешить или запретить перехват сочетаний',
+    'quit': 'Выйти из Niri с подтверждением',
+    'spawn "kitty"': 'Терминал Kitty',
+}
+MEDIA = {
+    'XF86AudioRaiseVolume': ('Громкость +', 'Увеличить громкость звука'),
+    'XF86AudioLowerVolume': ('Громкость −', 'Уменьшить громкость звука'),
+    'XF86AudioMute': ('Mute', 'Включить или выключить звук'),
+    'XF86AudioMicMute': ('Mic Mute', 'Включить или выключить микрофон'),
+    'XF86AudioPlay': ('Play', 'Воспроизведение / пауза'),
+    'XF86AudioPause': ('Pause', 'Воспроизведение / пауза'),
+    'XF86AudioStop': ('Stop', 'Остановить воспроизведение'),
+    'XF86AudioPrev': ('Prev', 'Предыдущий трек'),
+    'XF86AudioNext': ('Next', 'Следующий трек'),
+    'XF86MonBrightnessUp': ('Яркость +', 'Увеличить яркость экрана'),
+    'XF86MonBrightnessDown': ('Яркость −', 'Уменьшить яркость экрана'),
+}
+KEYS = dict(Mod='Win', Return='Enter', Slash='/', Grave='Ё', Left='←', Right='→', Up='↑', Down='↓',
+            WheelScrollDown='Колесо ↓', WheelScrollUp='Колесо ↑', WheelScrollRight='Колесо →',
+            WheelScrollLeft='Колесо ←', BracketLeft='[', BracketRight=']', period='.', comma=',',
+            Minus='−', Equal='=', Escape='Esc')
+
+def bindings(path):
+    inside = False
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line.startswith(('//', '/-')):
+            continue
+        if not inside:
+            inside = bool(re.match(r'binds\s*\{', line))
+            continue
+        if line.startswith('}'):
+            inside = False
+            continue
+        match = re.match(r'(\S+)\s+([^{}]*)\{\s*(.*?)\s*;?\s*\}', line)
+        if not match:
+            continue
+        raw, attrs, action = match.groups()
+        label = re.search(r'hotkey-overlay-title="([^"]+)"', attrs)
+        combo = '+'.join(KEYS.get(k,k) for k in raw.split('+'))
+        title = NAMES.get(action, action.split(' ', 1)[0])
+        if raw in MEDIA:
+            combo, title = MEDIA[raw]
+        if label:
+            title = label[1]
+        if ws := re.fullmatch(r'(focus-workspace|move-column-to-workspace) (\d+)', action):
+            title = ('Перейти на' if ws[1]=='focus-workspace' else 'Перенести колонку на') + ' рабочий стол ' + ws[2]
+        yield combo, title, raw, action.split(' ', 1)[0]
+
+
+def main():
+    rows = [r for f in FILES if f.is_file() for r in bindings(f)]
+    order = ['screenshot', 'screenshot-screen', 'screenshot-window', 'spawn-sh', 'show-hotkey-overlay', 'spawn']
+    rows.sort(key=lambda r: order.index(r[3]) if r[3] in order and not r[2].startswith('XF86') else len(order))
+    if '--list' in sys.argv:
+        for combo, title, *_ in rows:
+            print(f'{combo:24} {title}')
+        return
+    data = []
+    for combo, title, raw, action in rows:
+        meta = raw+' '+action
+        if action.startswith('screenshot'):
+            meta += ' снимок скрин экран фото'
+        data.append(f'<span foreground="#dfb97e"><b>{html.escape(combo.ljust(24))}</b></span> {html.escape(title)}\0meta\x1f{meta}')
+    style = '''
+        window { width: 900px; height: 68%; }
+        mainbox { children: [ inputbar, listview ]; }
+        entry { placeholder: "Поиск: скрин, окно, раскладка…"; }
+        element { children: [element-text]; padding: 8px 12px; }
+        element-text { font: "JetBrainsMono Nerd Font 13"; }
+    '''
+    subprocess.run(['rofi','-dmenu','-i','-no-custom','-no-show-icons','-no-sidebar-mode',
+                    '-markup-rows','-p','Niri · Клавиши','-theme-str',style],
+                   input='\n'.join(data)+'\n', text=True, stdout=subprocess.DEVNULL)
+
+if __name__ == '__main__':
+    main()

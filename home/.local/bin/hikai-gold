@@ -1,0 +1,32 @@
+#!/bin/bash
+set -eu
+export HAKU_BIN_DIR="$HOME/.local/bin"
+log="${XDG_RUNTIME_DIR:?}/hikai-gold.log"
+if qs -c hakuspace ipc call shell ping 2>/dev/null | grep -qx pong; then exit 0; fi
+state="$HOME/.local/state/hakuspace/state/[shell].backend"
+if grep -qx hikai "$state"; then
+    qs -c hakuspace -n >"$log" 2>&1 & pid=$!
+    for i in {1..70}; do
+        sleep .15
+        kill -0 "$pid" 2>/dev/null || break
+        if timeout 1 qs -c hakuspace ipc call shell ping 2>/dev/null | grep -qx pong; then
+            # A notification sent early in startup can activate SwayNC via D-Bus.
+            # Only retire that server if it belongs to this user and this display.
+            owner=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetConnectionUnixProcessID org.freedesktop.Notifications 2>/dev/null | sed -n 's/^(uint32 \([0-9]*\),)$/\1/p' || :)
+            if [[ $owner =~ ^[0-9]+$ && -O /proc/$owner && /proc/$owner/exe -ef /usr/bin/swaync ]] && grep -zFxq "WAYLAND_DISPLAY=$WAYLAND_DISPLAY" "/proc/$owner/environ"; then
+                kill -TERM "$owner" || :
+            fi
+            wait "$pid" || :
+            exit 0
+        fi
+    done
+    kill "$pid" 2>/dev/null || :
+    wait "$pid" || :
+fi
+# Optional fallback if a system Waybar is installed.
+if command -v swaync >/dev/null; then
+    nohup swaync >"$XDG_RUNTIME_DIR/hikai-swaync.log" 2>&1 </dev/null &
+fi
+if command -v waybar >/dev/null; then exec waybar; fi
+echo "Hikai did not start. See $log" >&2
+exit 1

@@ -1,0 +1,3 @@
+// Точка входа профиля HakuSpace — основной конфиг и все секции лежат в ~/.config/niri/hakuspace/
+// Свои правки можно вносить либо прямо в файлы внутри hakuspace/, либо в ~/hakucfg/wm/niri-custom.kdl
+include "hakuspace/config.kdl"

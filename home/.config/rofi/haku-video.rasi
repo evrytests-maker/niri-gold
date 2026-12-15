@@ -1,0 +1,32 @@
+/* HakuSpace, June layout. Only Haku Menu and the application launcher use this file. */
+@import "mytheme.rasi"
+window {
+    width: 40%; height: 57%; padding: 28px 28px 0px;
+    border: 0px; border-radius: 22px; background-color: rgba(5, 4, 3, 0.91);
+}
+mainbox { spacing: 16px; children: [ inputbar, mode-switcher, listview ]; }
+inputbar { padding: 0px; background-color: transparent; spacing: 9px; }
+prompt { padding: 9px 10px; text-color: @accent-fg; background-color: @accent; border-radius: 16px; }
+entry { padding: 9px 0px; text-color: @foreground; }
+mode-switcher { margin: 0px; padding: 5px 7px; spacing: 6px; border-radius: 19px; background-color: @accent; }
+button { padding: 7px 3px; border-radius: 16px; background-color: transparent; text-color: @accent-fg; }
+button selected { background-color: #1b140e; text-color: @accent; }
+listview { margin: 0px; scrollbar: true; spacing: 4px; }
+element { padding: 9px 18px; margin: 0px; border-radius: 17px; }
+element-icon { size: 23px; margin: 0px 12px 0px 0px; }
+element-text { text-color: #d3b58a; vertical-align: 0.5; }
+element selected { background-color: @accent; }
+element-text selected { text-color: @accent-fg; }
+scrollbar { handle-color: @accent; handle-width: 5px; padding: 0px 0px 0px 12px; handle-rounded-corners: true; }
+@media (max-width: 1500) {
+    * { font: "JetBrainsMono Nerd Font 11"; }
+    window { padding: 20px 20px 0px; border-radius: 16px; }
+    mainbox { spacing: 13px; }
+    prompt { padding: 7px; border-radius: 13px; }
+    entry { padding: 7px 0px; }
+    mode-switcher { padding: 4px 6px; border-radius: 15px; }
+    button { padding: 5px 2px; border-radius: 13px; }
+    element { padding: 7px 14px; border-radius: 13px; }
+    element-icon { size: 18px; }
+    scrollbar { handle-width: 4px; padding: 0px 0px 0px 10px; }
+}

@@ -1,0 +1,117 @@
+#!/usr/bin/python3
+"""События NetworkManager. Ввод — JSON через закрытый канал Quickshell, без аргументов и логов."""
+import sys, json, os, signal, dbus, pwd
+from dbus.mainloop.glib import DBusGMainLoop
+from gi.repository import GLib
+DBusGMainLoop(set_as_default=True)
+N='org.freedesktop.NetworkManager'; R='/org/freedesktop/NetworkManager'; D=N+'.Device'; W=D+'.Wireless'; A=N+'.AccessPoint'; S=N+'.Settings'; C=S+'.Connection'; P='org.freedesktop.DBus.Properties'
+loop=GLib.MainLoop(); bus=None; aps={}; profiles={}; wifi=''; expanded=False; pending=0; last=None; problem=''; joining=False
+
+def emit(v):
+    global last
+    if last!=v:
+        print(json.dumps(v,ensure_ascii=False),flush=True);last=v
+
+def obj(path):return bus.get_object(N,path,introspect=False)
+def it(path,interface):return dbus.Interface(obj(path),interface)
+def props(path,interface):return it(path,P).GetAll(interface)
+def ssid(v):return bytes(v).decode('utf-8','replace')
+def details(path,kind,speed,d):
+    addr=''
+    if str(d['Ip4Config'])!='/':
+        rows=props(d['Ip4Config'],N+'.IP4Config').get('AddressData',[])
+        addr=rows[0]['address'] if rows else ''
+    return dict(kind=kind,ip=addr,speed=round(speed,1))
+def update():
+    global wifi,aps,profiles,pending,joining,problem
+    pending=0
+    try:
+        nm=props(R,N); wifi=''; active='/'; state=0; devs=[]; level=0; title=''; aps={};profiles={}; networks={}
+        devices=[(path,props(path,D)) for path in nm['Devices']]
+        devices.sort(key=lambda t:t[1]['State']!=100)
+        for path,d in devices:
+            if d['DeviceType']==1 and d['State']==100:
+                devs.append(details(path,'Ethernet',props(path,D+'.Wired')['Speed'],d))
+            if d['DeviceType']!=2 or wifi:continue
+            wifi=path; w=props(path,W); active=w['ActiveAccessPoint']; state=d['State']
+            if state==100:
+                devs.append(details(path,'Wi-Fi',w['Bitrate']/1000,d))
+                if joining:problem='';joining=False
+            if expanded:
+                for c in it(R+'/Settings',S).ListConnections():
+                    try:
+                        settings=it(c,C).GetSettings(); key=bytes(settings['802-11-wireless']['ssid']);profiles[str(c)]=key
+                    except (dbus.DBusException,KeyError):pass
+            for ap in (w['AccessPoints'] if expanded else [active]):
+                if ap=='/':continue
+                try:a=props(ap,A)
+                except dbus.DBusException:continue
+                key=bytes(a['Ssid']); strength=int(a['Strength']); secure=bool(a['Flags']&1 or a['WpaFlags'] or a['RsnFlags'])
+                if not key:continue
+                if ap==active:level=strength;title=ssid(key)
+                flags=int(a['RsnFlags']|a['WpaFlags']); auth='wpa-psk' if flags&256 else 'sae' if flags&1024 else 'owe' if flags&2048 else 'other' if secure else ''
+                ident=(key,secure);prev=networks.get(ident)
+                if prev and (prev['active'] or (ap!=active and prev['level']>=strength)):continue
+                saved=next((k for k,v in profiles.items() if v==key),'')
+                aps[str(ap)]=(key,auth,saved)
+                networks[ident]=dict(name=ssid(key),path=ap,level=strength,secure=secure,active=ap==active and state==100,saved=saved,auth=auth)
+        emit(dict(enabled=bool(nm['WirelessEnabled']),available=bool(wifi),wired=any(x['kind']=='Ethernet' for x in devs),devices=devs,networks=sorted(networks.values(),key=lambda x:(not x['active'],-x['level'])),saved=[dict(name=ssid(v),path=k) for k,v in profiles.items()],level=level,name=title,connected=state==100,busy=40<=state<100,error=problem))
+    except (dbus.DBusException,KeyError):emit(dict(error='NetworkManager недоступен'))
+    return False
+
+def changed(*args,**kw):
+    global pending,problem,joining
+    path=kw.get('path','')
+    if path==wifi and kw.get('member')=='StateChanged' and args[0]==120:
+        problem={7:'Нужен пароль',8:'Проверьте пароль',15:'Не получен IP-адрес',53:'Сеть не найдена'}.get(int(args[2]),'Не удалось подключиться. Проверьте пароль и сигнал.');joining=False
+    if not expanded and '/AccessPoint/' in path and str(path) not in aps:return
+    if not pending:pending=GLib.timeout_add(220,update)
+
+def command(line):
+    global expanded,problem,joining
+    req=json.loads(line); op=req.get('op'); path=req.get('path',''); problem=''
+    if op=='view':expanded=bool(req['show'])
+    elif op=='toggle':it(R,P).Set(N,'WirelessEnabled',dbus.Boolean(req['enabled'],variant_level=1))
+    elif op=='scan' and wifi:it(wifi,W).RequestScan(dbus.Dictionary({},signature='sv'))
+    elif op=='disconnect' and wifi:it(wifi,D).Disconnect();joining=False
+    elif op=='forget' and path in profiles:it(path,C).Delete()
+    elif op=='join' and wifi and path in aps:
+        key,auth,saved=aps[path]; secret=req.get('secret',''); manager=it(R,N)
+        if saved and not secret:manager.ActivateConnection(dbus.ObjectPath(saved),wifi,dbus.ObjectPath(path))
+        else:
+            if auth=='other':problem='Для этой сети откройте расширенные настройки';return
+            # Restrict new profiles to this login so modify.own is sufficient.
+            user=pwd.getpwuid(os.getuid()).pw_name
+            cfg={'connection':{'type':'802-11-wireless','id':ssid(key),
+                               'permissions':dbus.Array([f'user:{user}:'],signature='s'),
+                               'autoconnect':dbus.Boolean(True)},
+                 '802-11-wireless':{'ssid':dbus.ByteArray(key)}}
+            if auth:
+                sec={'key-mgmt':auth}
+                if auth!='owe':
+                    if len(secret)<8 and auth=='wpa-psk':problem='Пароль WPA должен содержать не менее 8 символов';return
+                    sec.update({'psk':secret,'psk-flags':dbus.UInt32(0)})
+                cfg['802-11-wireless-security']=sec
+            manager.AddAndActivateConnection(dbus.Dictionary(cfg,signature='sa{sv}'),wifi,dbus.ObjectPath(path))
+        joining=True
+    elif op!='view':problem='Сеть больше не доступна. Обновите список.'
+
+def read(fd,cond):
+    global problem
+    line=sys.stdin.readline()
+    if not line:loop.quit();return False
+    try:command(line)
+    except dbus.DBusException as exc:
+        problem='Недостаточно прав' if 'Denied' in exc.get_dbus_name() else 'Операция недоступна. Проверьте подключение и повторите.'
+    except Exception:problem='Не удалось выполнить запрос'
+    update();return True
+
+if __name__=='__main__':
+    try:
+        bus=dbus.SystemBus()
+        for name in ['PropertiesChanged','StateChanged','NewConnection','ConnectionRemoved','AccessPointAdded','AccessPointRemoved']:
+            bus.add_signal_receiver(changed,signal_name=name,bus_name=N,path_keyword='path',member_keyword='member')
+        update()
+        GLib.io_add_watch(sys.stdin,GLib.IO_IN|GLib.IO_HUP,read)
+        loop.run()
+    except Exception:emit(dict(error='Нет связи с NetworkManager'))

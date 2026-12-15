@@ -1,0 +1,16 @@
+spawn-sh-at-startup "dbus-update-activation-environment WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE NIRI_SOCKET QT_QPA_PLATFORMTHEME QT_QPA_PLATFORMTHEME_QT6 GTK_THEME"
+spawn-at-startup "sh" "-c" "$HOME/.local/bin/polkit_start.sh"
+
+// Hikai обслуживает панель и уведомления. Не запускай параллельно Waybar и SwayNC.
+spawn-sh-at-startup "$HOME/.local/bin/hikai-gold"
+// Таймеры блокировки и сна: ~/.config/swayidle/config.
+spawn-at-startup "swayidle"
+spawn-at-startup "wl-paste" "--type" "text" "--watch" "cliphist" "store"
+spawn-at-startup "wl-paste" "--type" "image" "--watch" "cliphist" "store"
+spawn-at-startup "nm-applet" "--indicator"
+
+// Hikai самостоятельно восстанавливает обои. Не запускаем второй видеоплеер.
+spawn-sh-at-startup "~/.local/bin/random_wallpaper.sh"
+
+// Удерживает визуализатор Cava на рабочем столе.
+spawn-at-startup "niri-float-sticky"

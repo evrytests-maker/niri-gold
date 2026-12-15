@@ -1,0 +1,18 @@
+// По возможности отключать рамки и заголовки, рисуемые самими приложениями.
+prefer-no-csd
+
+// Запуск служб, горячие клавиши, анимации, ввод и экраны, окружение, правила окон.
+include "autostart.kdl"
+include "keybinds.kdl"
+include "animations.kdl"
+include "settings.kdl"
+include "environment.kdl"
+include "rules.kdl"
+// Переопределения темы. Автоматически созданный файл может перезаписываться.
+include optional=true "~/.local/state/haku_theme/niri-style.kdl"
+
+// Папка и шаблон имени файла для снимков экрана Niri.
+screenshot-path "~/Pictures/Screenshots/screenshot_%Y-%m-%d_%H-%M-%S.png"
+
+// Личные настройки подключаются последними. Здесь удобно хранить собственные правила.
+include optional=true "~/hakucfg/wm/niri-custom.kdl"

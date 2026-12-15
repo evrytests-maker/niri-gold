@@ -1,0 +1,39 @@
+ignore-empty-password
+
+color=000000
+font=JetBrainsMono Nerd Font
+
+# Original swaylock-effects options (uncomment if you install swaylock-effects):
+# clock
+# timestr=%H:%M
+# datestr=%a, %d/%m/%Y
+# screenshots
+# fade-in=0.5
+# effect-blur=20x6
+# indicator
+
+indicator-idle-visible
+indicator-radius=120
+indicator-thickness=8
+
+inside-color=000000cc
+inside-clear-color=000000cc
+inside-caps-lock-color=000000cc
+inside-ver-color=000000cc
+inside-wrong-color=000000cc
+
+ring-color=957658cc
+ring-clear-color=dfb97ecc
+ring-caps-lock-color=dfb97ecc
+ring-ver-color=f5e8d4cc
+ring-wrong-color=e39b77cc
+
+key-hl-color=dfb97eff
+bs-hl-color=e39b77ff
+separator-color=00000000
+
+text-color=dfb97eff
+text-clear-color=dfb97eff
+text-caps-lock-color=dfb97eff
+text-ver-color=f5e8d4ff
+text-wrong-color=e39b77ff
