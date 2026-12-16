@@ -47,3 +47,6 @@ layer-rule {
     match namespace="^(awww-daemon)?awww-daemon-backdrop$"
     place-within-backdrop true
 }
+
+// На батарее при 10%: приглушить экран, включить экономию и предупреждать каждый процент.
+spawn-sh-at-startup "exec $HOME/.local/bin/hikai-low-battery"

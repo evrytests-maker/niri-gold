@@ -1,0 +1,241 @@
+#!/usr/bin/python3
+"""Hikai / Niri. PowerDevil-style profile transitions, with a warning per percent."""
+import configparser
+import fcntl
+import logging
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+import signal
+import subprocess
+
+from gi.repository import Gio, GLib, GLibUnix
+
+LOW, CRITICAL = 10, 5
+DIM_PERCENT = 25
+IDLE_RAW = 10  # ~/.config/swayidle/config: brightnessctl -s set 10 (not 10%)
+SUPPLY = Path('/sys/class/power_supply')
+BACKLIGHT = ('brightnessctl', '-c', 'backlight')
+PROFILE = ('powerprofilesctl',)
+NOTIFY = 'org.freedesktop.Notifications'
+RUNTIME = Path(GLib.get_user_runtime_dir())
+
+
+def read(path):
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return ''
+
+
+def snapshot():
+    # UPower sends separate events for the adapter, state and percentage.
+    # Read the kernel snapshot after the burst; ignore peripheral batteries.
+    batteries = []
+    for path in sorted(SUPPLY.glob('*')):
+        kind = read(path / 'type')
+        if read(path / 'scope') == 'Device':
+            continue
+        if kind == 'Battery' and read(path / 'present') != '0':
+            batteries.append(path)
+        elif kind == 'Mains' and read(path / 'online') == '1':
+            return 'AC', None
+    if not batteries:
+        return 'AC', None
+    data = read(batteries[0] / 'uevent')
+    bat = dict(line.split('=', 1) for line in data.splitlines() if '=' in line)
+    if bat.get('POWER_SUPPLY_PRESENT', '1') != '1':
+        return None
+    status = bat.get('POWER_SUPPLY_STATUS')
+    if status in ('Charging', 'Full', 'Not charging'):
+        return 'AC', None
+    value = bat.get('POWER_SUPPLY_CAPACITY', '')
+    if not value.isdecimal() or int(value) > 100:
+        return None
+    if status not in ('Discharging', 'Empty'):
+        return None  # Don't change mode for an incomplete reading during resume.
+    percent = int(value)
+    return ('LowBattery' if percent <= LOW else 'Battery'), percent
+
+
+def ac_profile():
+    config = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        config.read(Path.home() / '.config/powerdevilrc')
+        profile = config.get('AC][Performance', 'PowerProfile', fallback='balanced')
+        if profile in ('balanced', 'performance', 'power-saver'):
+            return profile
+    except configparser.Error:
+        logging.exception('Cannot read PowerDevil profile')
+    return 'balanced'
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT, timeout=3).strip()
+
+
+class Setting:
+    """Apply once per low-battery episode. Retry errors, not manual overrides."""
+    def __init__(self, command):
+        self.command = command
+        self.active = False
+        self.previous = self.applied = None
+
+    def sync(self, low, ac):
+        if self.active == low:
+            return True
+        if not low and self.applied is None:
+            self.active = False
+            return True
+        current = run(*self.command, 'get')
+        if self.command == BACKLIGHT and int(current) == IDLE_RAW:
+            return False  # Wait for swayidle's own restore before reading/writing.
+        if low:
+            if self.command == BACKLIGHT:
+                cap = max(1, round(int(run(*BACKLIGHT, 'max')) * DIM_PERCENT / 100))
+                target = str(min(int(current), cap))
+            else:
+                target = 'power-saver'
+        elif current != self.applied:
+            target = current  # user changed this setting after we applied it
+        else:
+            target = ac_profile() if ac and self.command == PROFILE else self.previous
+        if target != current:
+            run(*self.command, 'set', target)
+            logging.info('%s %s -> %s', self.command[0], current, target)
+        if low and (current != target or self.command == PROFILE):
+            self.previous, self.applied = current, target
+        else:
+            self.previous = self.applied = None
+        self.active = low
+        return True
+
+
+class Alerts:
+    def __init__(self, session):
+        self.id = 0
+        self.proxy = Gio.DBusProxy.new_sync(session, Gio.DBusProxyFlags.DO_NOT_AUTO_START,
+            None, NOTIFY, '/org/freedesktop/Notifications', NOTIFY, None)
+        self.proxy.connect('g-signal', self.signal)
+
+    def signal(self, proxy, sender, name, args):
+        if name == 'NotificationClosed' and args.unpack()[0] == self.id:
+            self.id = 0
+
+    def close(self):
+        if self.id and self.proxy.get_name_owner():
+            self.proxy.call_sync('CloseNotification', GLib.Variant('(u)', (self.id,)),
+                                 Gio.DBusCallFlags.NONE, 1500, None)
+        self.id = 0
+
+    def show(self, percent):
+        if not self.proxy.get_name_owner():
+            return False
+        critical = percent <= CRITICAL
+        title = 'Критический заряд' if critical else 'Низкий заряд'
+        body = 'Сохрани работу и подключи зарядку.' if critical else 'Подключи ноутбук к питанию.'
+        # Hikai keeps dismissed/hidden status on replacement. Reopen one transient
+        # card per drop so the next warning is visible without filling history.
+        self.close()
+        hints = {'urgency': GLib.Variant('y', 2), 'transient': GLib.Variant('b', True)}
+        args = GLib.Variant('(susssasa{sv}i)', ('HakuSpace', 0, 'battery-caution-symbolic',
+            f'{title} — {percent}%', body, [], hints, 0 if critical else 10000))
+        self.id, = self.proxy.call_sync('Notify', args, Gio.DBusCallFlags.NONE, 2000, None).unpack()
+        logging.info('Warning: %s%%', percent)
+        return True
+
+
+class Guard:
+    def __init__(self, alerts):
+        self.alerts = alerts
+        self.settings = [Setting(PROFILE), Setting(BACKLIGHT)]
+        self.mode = None
+        self.last = None
+
+    def update(self, mode, percent):
+        low = mode == 'LowBattery'
+        if self.mode != mode:
+            logging.info('%s -> %s (%s)', self.mode, mode, percent)
+            self.mode = mode
+        ready = True
+        for setting in self.settings:
+            try:
+                if not setting.sync(low, mode == 'AC'):
+                    ready = False
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                logging.warning('%s: %s', setting.command[0], error)
+                ready = False
+        try:
+            if not low:
+                self.last = None
+                self.alerts.close()
+            elif self.last is None or percent < self.last:
+                if self.alerts.show(percent):
+                    self.last = percent
+                else:
+                    ready = False
+        except GLib.Error as error:
+            logging.warning('Notification: %s', error)
+            ready = False
+        return ready
+
+
+def main():
+    lock = (RUNTIME / 'hikai-low-battery.lock').open('a')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s', handlers=[
+        RotatingFileHandler(RUNTIME / 'hikai-low-battery.log', maxBytes=65536, backupCount=1)])
+    loop = GLib.MainLoop()
+    session = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    session.set_exit_on_close(False)
+    session.connect('closed', lambda *_: loop.quit())
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, sig, lambda *_: loop.quit())
+    system = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+    guard = Guard(Alerts(session))
+    timer = None
+
+    def schedule(delay):
+        nonlocal timer
+        if timer is not None:
+            GLib.source_remove(timer)
+        timer = GLib.timeout_add(delay, check)
+
+    def check():
+        nonlocal timer
+        timer = None
+        state = snapshot()
+        # Fallback for a missed event; retry pending actions sooner.
+        ready = state is not None and guard.update(*state)
+        schedule(30000 if ready else 3000)
+        return GLib.SOURCE_REMOVE
+
+    def server_changed(*_):
+        guard.alerts.id = 0
+        guard.last = None
+        schedule(800)
+
+    def power_changed(bus, sender, path, interface, signal_name, args):
+        if path.endswith(('/UPower', '/DisplayDevice')) or '/devices/line_power_' in path:
+            schedule(750)
+
+    def sleep_changed(bus, sender, path, interface, signal_name, args):
+        if not args.unpack()[0]:
+            schedule(1200)
+
+    guard.alerts.proxy.connect('notify::g-name-owner', server_changed)
+    system.signal_subscribe('org.freedesktop.UPower', 'org.freedesktop.DBus.Properties',
+        'PropertiesChanged', None, None, Gio.DBusSignalFlags.NONE, power_changed)
+    system.signal_subscribe('org.freedesktop.login1', 'org.freedesktop.login1.Manager',
+        'PrepareForSleep', '/org/freedesktop/login1', None, Gio.DBusSignalFlags.NONE, sleep_changed)
+    schedule(300)
+    try:
+        loop.run()
+    finally:
+        guard.update('Battery', None)
+
+
+if __name__ == '__main__':
+    main()
